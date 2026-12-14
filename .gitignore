@@ -1,0 +1,10 @@
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+build/
+runs/
+k6/node_modules/
+src/ragsim/k6/.harness-*.ts

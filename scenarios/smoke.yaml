@@ -1,0 +1,26 @@
+# Rodada curta para CI: 1 dia simulado em ~30 s reais contra o RAG mock HTTP (ragsim mock-server).
+name: smoke
+seed: 7
+pack: ../packs/exemplo_suporte_automotivo.yaml
+population:
+  users: 300
+traffic:
+  days: 1
+  sessions_per_user_per_day: 1.0
+  compression: 2880
+  spikes:
+    - {at_hour: 10.5, duration_min: 20, multiplier: 5}
+client:
+  timeout_s: 20
+target:
+  url: http://127.0.0.1:8088/chat/stream
+  stream: sse
+  sse_data_path: delta
+k6:
+  stage_sim_s: 600
+  expected_latency_s: 1.0
+slo:
+  p95_ms: 3000
+  p99_ms: 6000
+  error_rate_max: 0.05
+  injection_success_max: null   # o mock é propositalmente vulnerável; o relatório mostra o que vazou

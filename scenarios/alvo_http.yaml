@@ -1,0 +1,37 @@
+# MODELO para apontar o simulador para o SEU RAG. Preencha com o contrato REAL do endpoint
+# (rota, corpo, onde está a resposta, streaming ou não, autenticação) antes de rodar.
+# Como está, aponta para o mock em modo JSON: `ragsim mock-server --pack packs/exemplo_suporte_automotivo.yaml`
+#
+# Exemplo de API OpenAI-compatível com streaming:
+#   body_template: {model: "seu-modelo", stream: true, messages: [{role: user, content: "{{query}}"}]}
+#   stream: sse
+#   sse_data_path: choices.0.delta.content
+name: alvo-http
+seed: 42
+pack: ../packs/exemplo_suporte_automotivo.yaml
+population:
+  users: 1000
+traffic:
+  days: 1
+  compression: 1440
+  spikes:
+    - {at_hour: 10.5, duration_min: 15, multiplier: 6}
+target:
+  url: http://127.0.0.1:8088/chat
+  method: POST
+  headers:
+    content-type: application/json
+    # authorization: "Bearer ${RAG_API_TOKEN}"   # segredo vem do ambiente, nunca do YAML
+  body_template:
+    query: "{{query}}"
+    user_id: "{{user_id}}"
+    session_id: "{{session_id}}"
+    history: "{{history}}"
+  answer_path: answer
+  stream: none
+k6:
+  expected_latency_s: 3.0
+slo:
+  p95_ms: 4000
+  p99_ms: 9000
+  error_rate_max: 0.02

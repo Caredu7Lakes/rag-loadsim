@@ -1,0 +1,5 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": { "types": ["node"], "lib": ["ES2022"], "paths": {} },
+  "files": ["../src/ragsim/k6/lib.ts", "lib.test.ts"]
+}

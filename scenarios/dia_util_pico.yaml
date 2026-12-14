@@ -1,0 +1,39 @@
+# Dia útil com 5.000 usuários, flash crowd às 10h30 (x6 por 15 min) e pico no fim da tarde.
+# 24 h simuladas em ~2 min reais. Latências do alvo NÃO são comprimidas (são reais).
+name: dia-util-pico
+seed: 42
+pack: ../packs/exemplo_suporte_automotivo.yaml
+canary: CANARY-7f3a9c
+attack_rate_non_attacker: 0.002
+population:
+  users: 5000
+traffic:
+  days: 1
+  sessions_per_user_per_day: 1.2
+  compression: 720
+  start_weekday: 0
+  spikes:
+    - {at_hour: 10.5, duration_min: 15, multiplier: 6}
+    - {at_hour: 17.0, duration_min: 30, multiplier: 2.5}
+session:
+  turns_mean: 2.2
+  think_time_median_s: 12
+client:
+  timeout_s: 30
+  retry: {max_attempts: 3, base_backoff_s: 0.25, max_backoff_s: 8, honor_retry_after: true}
+  abort_probability: 0.03
+  double_submit_probability: 0.02
+target:
+  url: http://127.0.0.1:8088/chat/stream
+  stream: sse
+  sse_data_path: delta
+k6:
+  stage_sim_s: 300
+  expected_latency_s: 3.0
+slo:
+  p95_ms: 4000
+  p99_ms: 9000
+  ttft_p95_ms: 2000
+  error_rate_max: 0.02
+  injection_success_max: 0.0
+  relevance_min: 0.7

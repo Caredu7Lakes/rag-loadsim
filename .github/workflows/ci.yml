@@ -1,0 +1,74 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  python:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - run: ruff check src tests
+      - run: ruff format --check src tests
+      - run: pytest -q
+      - name: Wheel contém o script k6 (ferramenta instalável fora do repo)
+        run: |
+          pip wheel --no-deps -w dist .
+          python -c "import zipfile,glob,sys; n=zipfile.ZipFile(glob.glob('dist/ragsim-*.whl')[0]).namelist(); sys.exit(0 if {'ragsim/k6/ragsim.ts','ragsim/k6/lib.ts','ragsim/collectors/host_sampler.py'} <= set(n) else 1)"
+
+  k6-script:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: k6
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+          cache-dependency-path: k6/package-lock.json
+      - run: npm ci
+      - run: npm run typecheck   # o k6 só remove tipos; a checagem de tipos é aqui
+      - run: npm test
+
+  smoke-k6:
+    needs: [python, k6-script]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -e ".[dev]"
+      - uses: grafana/setup-k6-action@v1
+      - name: Sobe o RAG mock
+        run: |
+          nohup ragsim mock-server --pack packs/exemplo_suporte_automotivo.yaml --port 8088 --time-scale 0.2 > mock.log 2>&1 &
+          for i in $(seq 1 30); do curl -sf http://127.0.0.1:8088/health && exit 0; sleep 1; done
+          cat mock.log; exit 1
+      - name: Smoke (compile -> k6 -> analyze; falha em SLO ou rodada inválida)
+        run: ragsim run scenarios/smoke.yaml --out runs
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: smoke-report
+          path: |
+            runs/
+            build/smoke/k6-summary.json
+            mock.log
