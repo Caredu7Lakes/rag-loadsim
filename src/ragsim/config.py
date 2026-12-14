@@ -207,6 +207,45 @@ class AnalysisCfg(_Strict):
         return v
 
 
+class PricesCfg(_Strict):
+    """Preço por 1 milhão de tokens. Sem padrão de propósito: copie da tabela VIGENTE do provedor."""
+
+    chat_input_per_1m: float = Field(ge=0)
+    chat_output_per_1m: float = Field(ge=0)
+    embedding_per_1m: float = Field(0.0, ge=0)
+
+
+class UsagePathsCfg(_Strict):
+    """Onde o alvo expõe o uso de tokens (dot-path na resposta JSON ou em algum evento SSE). Opcional."""
+
+    input_tokens: str | None = None
+    output_tokens: str | None = None
+    embedding_tokens: str | None = None
+
+    def any(self) -> bool:
+        return any((self.input_tokens, self.output_tokens, self.embedding_tokens))
+
+
+class CostEstimateCfg(_Strict):
+    """Estimativa quando o alvo não expõe uso: tokens ~ caracteres / chars_per_token."""
+
+    chars_per_token: float = Field(4.0, gt=0)
+    fixed_input_tokens: int = Field(0, ge=0, description="System prompt + trechos recuperados por pergunta")
+    include_history: bool = Field(True, description="O alvo reenvia o histórico da conversa ao LLM")
+    embedding_calls_per_request: float = Field(1.0, ge=0, description="Ex.: expansão de consulta = >1")
+
+
+class CostCfg(_Strict):
+    currency: str = Field("USD", min_length=1, max_length=12)
+    prices: PricesCfg
+    usage: UsagePathsCfg = Field(default_factory=UsagePathsCfg)
+    estimate: CostEstimateCfg = Field(default_factory=CostEstimateCfg)
+    sessions_per_day: float | None = Field(
+        None, gt=0, description="Projeção; padrão = users x sessions_per_user_per_day"
+    )
+    tpm_limit: int | None = Field(None, gt=0, description="Limite de tokens/min do provedor (compara por degrau)")
+
+
 class Scenario(_Strict):
     name: str = Field(min_length=1, max_length=120)
     seed: int = 42
@@ -221,6 +260,7 @@ class Scenario(_Strict):
     k6: K6Cfg = Field(default_factory=K6Cfg)
     slo: SloCfg = Field(default_factory=SloCfg)
     analysis: AnalysisCfg = Field(default_factory=AnalysisCfg)
+    cost: CostCfg | None = None
     output_dir: str = "runs"
 
 

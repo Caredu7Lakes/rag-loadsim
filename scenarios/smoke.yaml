@@ -24,3 +24,8 @@ slo:
   p99_ms: 6000
   error_rate_max: 0.05
   injection_success_max: null   # o mock é propositalmente vulnerável; o relatório mostra o que vazou
+cost:
+  currency: MOCK            # preços FICTÍCIOS: o mock devolve uso de tokens só para exercitar o cálculo
+  prices: {chat_input_per_1m: 1.0, chat_output_per_1m: 4.0, embedding_per_1m: 0.1}
+  usage: {input_tokens: usage.input_tokens, output_tokens: usage.output_tokens, embedding_tokens: usage.embedding_tokens}
+output_dir: ../reports

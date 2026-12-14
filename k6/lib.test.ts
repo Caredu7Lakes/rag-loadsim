@@ -10,6 +10,7 @@ import {
   looksTimedOut,
   parseAnswer,
   parseSse,
+  parseUsage,
   render,
   type PlanSession,
   type PlanTurn,
@@ -96,4 +97,14 @@ test('looksTimedOut só com status 0 e tempo esgotado', () => {
   assert.equal(looksTimedOut(0, 1000, 1000), true);
   assert.equal(looksTimedOut(0, 100, 1000), false);
   assert.equal(looksTimedOut(200, 5000, 1000), false);
+});
+
+test('parseUsage lê JSON e o último evento SSE com uso; ausente = null', () => {
+  const paths = { input_tokens: 'usage.input_tokens', output_tokens: 'usage.output_tokens' };
+  assert.deepEqual(parseUsage('{"answer":"x","usage":{"input_tokens":120,"output_tokens":30}}', 'none', paths),
+    { uin: 120, uout: 30, uemb: null });
+  const sse = 'data: {"delta":"a"}\n\ndata: {"usage":{"input_tokens":50,"output_tokens":9}}\n\ndata: [DONE]\n';
+  assert.deepEqual(parseUsage(sse, 'sse', paths), { uin: 50, uout: 9, uemb: null });
+  assert.deepEqual(parseUsage('{"answer":"x"}', 'none', {}), { uin: null, uout: null, uemb: null });
+  assert.deepEqual(parseUsage('<html>', 'none', paths), { uin: null, uout: null, uemb: null });
 });

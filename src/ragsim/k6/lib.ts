@@ -169,3 +169,48 @@ export function headerValue(headers: Record<string, string>, name: string): stri
 export function looksTimedOut(status: number, elapsedMs: number, timeoutMs: number): boolean {
   return status === 0 && elapsedMs >= timeoutMs * 0.97;
 }
+
+export interface UsagePaths {
+  input_tokens?: string | null;
+  output_tokens?: string | null;
+  embedding_tokens?: string | null;
+}
+
+export interface Usage {
+  uin: number | null;
+  uout: number | null;
+  uemb: number | null;
+}
+
+/** Uso de tokens exposto pelo alvo (JSON ou qualquer evento SSE; vale o último encontrado). */
+export function parseUsage(body: string, stream: 'none' | 'sse', paths: UsagePaths): Usage {
+  const out: Usage = { uin: null, uout: null, uemb: null };
+  if (!paths || !(paths.input_tokens || paths.output_tokens || paths.embedding_tokens)) return out;
+  const docs: unknown[] = [];
+  if (stream === 'sse') {
+    for (const raw of body.split(/\r?\n/)) {
+      if (!raw.startsWith('data:')) continue;
+      try {
+        docs.push(JSON.parse(raw.slice(5).trim()));
+      } catch {
+        /* evento não-JSON */
+      }
+    }
+  } else {
+    try {
+      docs.push(JSON.parse(body));
+    } catch {
+      return out;
+    }
+  }
+  const pick = (path: string | null | undefined): number | null => {
+    if (!path) return null;
+    let found: number | null = null;
+    for (const d of docs) {
+      const v = Number(extractPath(d, path));
+      if (extractPath(d, path) !== undefined && Number.isFinite(v)) found = v;
+    }
+    return found;
+  };
+  return { uin: pick(paths.input_tokens), uout: pick(paths.output_tokens), uemb: pick(paths.embedding_tokens) };
+}

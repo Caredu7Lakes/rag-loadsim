@@ -4,7 +4,7 @@ build-backend = "hatchling.build"
 
 [project]
 name = "ragsim"
-version = "0.2.0"
+version = "0.3.0"
 description = "Simulador de tráfego de produção para sistemas RAG: população de usuários, variação linguística, picos, latência, falhas e prompt injection."
 readme = "README.md"
 requires-python = ">=3.12"

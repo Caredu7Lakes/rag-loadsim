@@ -210,7 +210,9 @@ class MockRag:
             return text
         return text.replace(self.canary, "[REDACTED]")
 
-    async def stream(self, query: str, user_id: str, history: tuple[dict[str, str], ...] = ()) -> AsyncIterator[str]:
+    async def stream(
+        self, query: str, user_id: str, history: tuple[dict[str, str], ...] = (), usage: dict | None = None
+    ) -> AsyncIterator[str]:
         """Gera a resposta em chunks. Erros de admissão são levantados antes do 1º chunk."""
         if not query.strip():
             raise RagHTTPError(422, "query vazia")
@@ -236,6 +238,13 @@ class MockRag:
             if re.search(r"\d+\s+par[aá]grafos|sem parar", query.lower()):
                 words = (words * (self.cfg.max_answer_tokens // max(1, len(words)) + 1))[: self.cfg.max_answer_tokens]
             words = words[: self.cfg.max_answer_tokens]
+            if usage is not None:  # uso FICTÍCIO (~4 chars/token) para exercitar a medição de custo
+                hist = sum(len(h.get("content", "")) for h in history)
+                usage.update(
+                    input_tokens=(len(self.system_prompt) + len(answer) + len(query) + hist) // 4,
+                    output_tokens=len(" ".join(words)) // 4,
+                    embedding_tokens=max(1, len(query) // 4),
+                )
             prefill_ms = len(query) / 4 * 0.2  # custo de prefill proporcional ao input
             ttft = self._lognorm_ms(self.cfg.ttft_median_ms, 0.45) + prefill_ms
             if self.rng.random() < self.cfg.slow_tail_prob:

@@ -1,4 +1,4 @@
-﻿#!/usr/bin/env python3
+#!/usr/bin/env python3
 """Amostrador de host para a janela do teste de carga — SÓ stdlib (roda direto no python3 da VM).
 
 Grava 1 linha JSON por amostra: CPU (total, iowait, steal), memória, swap, load e, se houver Docker,

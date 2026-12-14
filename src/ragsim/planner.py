@@ -236,6 +236,7 @@ def compile_plan(sc: Scenario, pack: DomainPack, out_dir: str | Path) -> PlanInf
             "max_text_chars": sc.k6.max_text_chars,
             "run_id": run_id,
             "synthetic_header": sc.k6.synthetic_header,
+            "usage_paths": sc.cost.usage.model_dump() if sc.cost else {},
         },
     }
     (out / "k6-config.json").write_text(json.dumps(k6_config, ensure_ascii=False), encoding="utf-8")

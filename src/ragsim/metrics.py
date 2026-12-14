@@ -40,6 +40,14 @@ class Record:
     manual_retry: bool = False
     error: str | None = None
     query_preview: str = ""
+    query_chars: int = 0
+    iteration: int = -1
+    turn: int = 0
+    input_tokens: float | None = None
+    output_tokens: float | None = None
+    embedding_tokens: float | None = None
+    tokens_source: str | None = None  # "measured" | "estimated"
+    cost: float | None = None
 
 
 def percentile(values: list[float], p: float) -> float | None:

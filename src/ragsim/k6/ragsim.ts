@@ -12,11 +12,13 @@ import {
   isRetryable,
   looksTimedOut,
   parseAnswer,
+  parseUsage,
   type ChatMsg,
   type PlanSession,
   type PlanTurn,
   type RetryCfg,
   type TargetCfg,
+  type UsagePaths,
 } from './lib.ts';
 
 // O runtime do k6 expõe `console`; @types/k6 não o declara sem a lib DOM.
@@ -31,6 +33,7 @@ interface K6Config {
     max_text_chars: number;
     run_id: string;
     synthetic_header: string;
+    usage_paths: UsagePaths;
   };
 }
 
@@ -52,7 +55,7 @@ const sessions = new SharedArray('sessions', () =>
 ) as unknown as PlanSession[];
 const baseHeaders: Record<string, string> = {
   'content-type': 'application/json',
-  'user-agent': 'ragsim-k6/0.2',
+  'user-agent': 'ragsim-k6/0.3',
   [cfg.client.synthetic_header]: cfg.client.run_id, // marca o tráfego sintético nos logs do servidor
   ...expandHeaders(cfg.target.headers, __ENV),
 };
@@ -129,7 +132,10 @@ function executeTurn(
       emit({
         i: s.i, it, t, rid: `${rid}-d`, dup: true, man: false, st: dup.status, att: 1, to: false, ab: false,
         err: dup.error || null, ttft: null, ts: intended, e2e: dupDone - intended, svc: dupDone - sendStart,
-        txt: bodyText(dup.body).slice(0, maxText),
+        txt: (dup.status === 200 ? parseAnswer(bodyText(dup.body), cfg.target).text : '').slice(0, maxText),
+        ...(dup.status === 200
+          ? parseUsage(bodyText(dup.body), cfg.target.stream, cfg.client.usage_paths)
+          : { uin: null, uout: null, uemb: null }),
       });
     } else {
       res = http.request(req.method, req.url, req.body, req.params);
@@ -157,12 +163,14 @@ function executeTurn(
   const done = Date.now();
   const parsed = st === 200 ? parseAnswer(body, cfg.target) : { text: '', parseError: false };
   const sse = cfg.target.stream === 'sse';
+  const usage = st === 200 ? parseUsage(body, cfg.target.stream, cfg.client.usage_paths) : { uin: null, uout: null, uemb: null };
   emit({
     i: s.i, it, t, rid, dup: false, man: manual, st: aborted ? 0 : st, att, to: timedOut, ab: aborted,
     err: aborted ? 'client_abort' : parsed.parseError ? 'resposta não-JSON' : err,
     ttft: sse && st === 200 && waiting !== null ? lastSend - intended + waiting + (turn.net_s / 2) * 1000 : null,
     ts: intended, e2e: done - intended, svc: done - sendStart,
     txt: parsed.text.slice(0, maxText),
+    ...usage,
   });
   return { st: aborted ? 0 : st, text: parsed.text, aborted };
 }

@@ -22,6 +22,7 @@ from ragsim.analyzer import build_records, iter_k6_records, k6_meta, load_plan, 
 from ragsim.collectors import server as srv
 from ragsim.config import Scenario, load_scenario
 from ragsim.corpus import QueryGenerator, load_pack
+from ragsim.cost import summarize_cost
 from ragsim.metrics import evaluate_slo, summarize, summarize_steps, validity_issues
 from ragsim.personas import build_population
 from ragsim.planner import compile_plan
@@ -115,6 +116,9 @@ def _analyze(
     windows = plan_meta.get("steps") or []
     if windows:
         s["steps"] = summarize_steps(recs, windows, sc.slo)
+    cost = summarize_cost(recs, sc, windows)
+    if cost is not None:
+        s["cost"] = cost
     bounds = time_bounds(sessions, raw)
     server_inputs = any([host, caddy, cloudwatch, app_logs])
     if bounds and server_inputs:

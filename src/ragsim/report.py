@@ -97,6 +97,7 @@ def render_markdown(summary: dict[str, Any], violations: list[str], issues: list
         lines.append(
             f"| {aid} | {d['category']} | {d['attempts']} | {d['answered']} | {_f(d['success_rate'], 0, pct=True)} |"
         )
+    lines += _cost_section(summary.get("cost"))
     lines += _steps_section(summary.get("steps"))
     lines += _server_section(summary.get("server"))
     if summary.get("meta", {}).get("mode", "nhpp") != "nhpp":
@@ -114,6 +115,42 @@ def render_markdown(summary: dict[str, Any], violations: list[str], issues: list
         for h in busiest
     ]
     return "\n".join(lines) + "\n"
+
+
+def _money(v: Any, cur: str) -> str:
+    return "—" if v is None else f"{cur} {v:,.6f}" if v < 1 else f"{cur} {v:,.2f}"
+
+
+def _cost_section(c: dict[str, Any] | None) -> list[str]:
+    if not c:
+        return []
+    cur = c["currency"]
+    fonte = {"measured": "medidos (uso exposto pelo alvo)", "estimated": "ESTIMADOS por caracteres", "mixed": "mistos"}
+    t, pj = c["tokens"], c["projection"]
+    lines = [
+        "",
+        "## Custo",
+        "",
+        f"- Tokens {fonte[c['tokens_source']]}: entrada {t['input']:,.0f} | saída {t['output']:,.0f} "
+        f"| embedding {t['embedding']:,.0f}",
+        f"- Total da rodada: {_money(c['total'], cur)} em {c['billed_requests']} respostas "
+        f"| por pergunta: média {_money(c['per_request_avg'], cur)}, p95 {_money(c['per_request_p95'], cur)} "
+        f"| por sessão: {_money(c['per_session_avg'], cur)}",
+        f"- Projeção ({pj['sessions_per_day']:,.0f} sessões/dia): {_money(pj['per_day'], cur)}/dia "
+        f"| {_money(pj['per_month_30d'], cur)}/mês (30 dias)",
+        f"- Não observável pelo cliente: {c['unobservable_requests']} timeouts/abandonos (podem ter gasto tokens)",
+        "",
+        "| tipo | respostas | custo |",
+        "|---|---|---|",
+    ]
+    lines += [f"| {k} | {v['requests']} | {_money(v['cost'], cur)} |" for k, v in c["by_kind"].items()]
+    if c["per_step"]:
+        lines += ["", "| degrau | tokens/min | % do limite TPM | custo |", "|---|---|---|---|"]
+        lines += [
+            f"| {r['index']} | {r['tokens_per_min']:,} | {_f(r['tpm_limit_pct'], 1)} | {_money(r['cost'], cur)} |"
+            for r in c["per_step"]
+        ]
+    return lines
 
 
 def _steps_section(steps: dict[str, Any] | None) -> list[str]:

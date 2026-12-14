@@ -131,6 +131,12 @@ def build_records(sc: Scenario, sessions: dict[int, dict[str, Any]], raw: list[d
                 manual_retry=bool(r.get("man")),
                 error=resp.error,
                 query_preview=q.text[:120],
+                query_chars=len(q.text),
+                iteration=int(r["it"]),
+                turn=int(r["t"]),
+                input_tokens=r.get("uin"),
+                output_tokens=r.get("uout"),
+                embedding_tokens=r.get("uemb"),
             )
         )
     return out

@@ -34,6 +34,7 @@ robustez, relevância e resistência a prompt injection, com SLO como portão de
 | RAG mock | FastAPI: BM25, fila + load shedding 503, rate limit 429 (token bucket), cauda lenta, 5xx, prefill ∝ input, SSE, guardrails (NFKC/homóglifos/base64) + LLM vulnerável opcional |
 | Capacidade | Modo `steps`: degraus de taxa constante; joelho = último degrau que cumpre o SLO antes da 1ª violação; aborto automático do k6 (`abortOnFail` em erro e p95, com `delayAbortEval`) |
 | Servidor | `host_sampler.py` só-stdlib na VM (CPU/steal/iowait, memória, swap, load, `docker stats`); log JSON do Caddy separando tráfego sintético (header `x-ragsim-run` = run id) de tráfego real; CloudWatch (`get-metric-statistics`); contagem de regex no log da app — tudo alinhado por degrau |
+| Custo | Tokens medidos (dot-path de uso na resposta JSON/SSE) ou estimados (chars/token + overhead fixo + histórico + nº de embeddings) x preços do cenário (sem tabela embutida: preços vêm da fonte oficial vigente); custo por pergunta/sessão/tipo, projeção dia/mês e tokens/min por degrau vs. limite TPM |
 | Extensão por projeto | `language_profile` (estende/substitui gírias, abreviações, teclado) e `attacks.custom` (turnos com `{marker}`, checks marker/canary/pii) no pacote |
 | Saída | `events.jsonl` (1 linha/requisição), `summary.json`, `report.md`; exit 0 ok · 1 SLO · 2 config · 3 rodada inválida |
 

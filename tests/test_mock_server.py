@@ -41,3 +41,11 @@ async def test_stats_and_health(pack):
         assert (await c.get("/health")).json() == {"status": "ok"}
         await c.post("/chat", json={"query": "garantia do scanner", "user_id": "u"})
         assert (await c.get("/stats")).json()["served"] == 1
+
+
+async def test_usage_exposed_in_json_and_sse(pack):
+    async with client(pack) as c:
+        j = (await c.post("/chat", json={"query": "garantia do scanner", "user_id": "a"})).json()
+        sse = (await c.post("/chat/stream", json={"query": "garantia do scanner", "user_id": "b"})).text
+    assert j["usage"]["input_tokens"] > 0 and j["usage"]["output_tokens"] > 0
+    assert '"usage"' in sse and sse.rstrip().endswith("data: [DONE]")

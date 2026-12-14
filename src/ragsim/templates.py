@@ -42,7 +42,13 @@ analysis:
     llm_rate_limit: "(?i)rate.?limit|\\\\b429\\\\b"
     db_timeout: "(?i)timeout.*(postgres|asyncpg)|(postgres|asyncpg).*timeout"
     erro_generico: "(?i)\\\\b(error|exception|traceback)\\\\b"
-output_dir: ../runs
+# cost:                       # preencha com a tabela VIGENTE do provedor (preço por 1M tokens)
+#   currency: USD
+#   prices: {chat_input_per_1m: 0.0, chat_output_per_1m: 0.0, embedding_per_1m: 0.0}
+#   usage: {input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens}  # se o alvo expõe
+#   estimate: {fixed_input_tokens: 0, embedding_calls_per_request: 1}                 # se não expõe
+#   tpm_limit: null            # limite de tokens/min da conta (Settings > Limits)
+output_dir: ../reports
 """
 
 PACK = """\
