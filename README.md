@@ -52,6 +52,29 @@ ragsim run scenarios/smoke.yaml                            # ~30 s
 ragsim init C:\caminho\do\projeto\loadtest              # esqueleto de loadtest/ para um projeto alvo
 ```
 
+Relatórios: cada rodada grava `report.md`, `summary.json` e `events.jsonl` numa subpasta datada de `output_dir`
+(no smoke, `reports/`), sem sobrescrever rodadas anteriores. A mesma seed gera as mesmas perguntas e sessões.
+
+Dois cuidados no Windows: pare o `mock-server` (Ctrl+C) antes de `pip install -e .`, porque o `ragsim.exe` em uso
+trava a reinstalação; no Windows PowerShell 5.1, rode `Remove-Module PSReadLine` antes de colar blocos longos.
+
+## Custo
+
+Bloco `cost` no cenário. Os preços (por 1M tokens) vêm da página oficial vigente do provedor, para os modelos que o
+alvo usa de fato. Não há tabela embutida.
+
+```yaml
+cost:
+  currency: USD
+  prices: {chat_input_per_1m: 0.0, chat_output_per_1m: 0.0, embedding_per_1m: 0.0}
+  usage: {input_tokens: usage.prompt_tokens, output_tokens: usage.completion_tokens}   # se o alvo expõe o uso
+  estimate: {fixed_input_tokens: 1500, embedding_calls_per_request: 1}                # se não expõe
+  tpm_limit: 200000            # limite de tokens/min da conta, para comparar por degrau
+```
+
+O relatório informa se os tokens foram medidos ou estimados. Confira o total com o painel de uso do provedor na
+janela do teste: é a prova real do custo.
+
 ## Rodada de capacidade com métricas do servidor
 
 1. Na VM: `ragsim export-sampler .` no PC, copie `host_sampler.py` para a VM e rode
@@ -83,4 +106,6 @@ com compressão alta, dezenas de milhares por rodada. Na prática o RAG alvo sat
 - O k6 transpila TS com esbuild sem checar tipos — por isso `npm run typecheck` no CI.
 - Relevância por palavra-chave é um piso barato; qualidade semântica pede avaliador offline (LLM-as-judge/RAGAS) sobre `events.jsonl`.
 - O pacote `packs/exemplo_suporte_automotivo.yaml` é ilustrativo; para um alvo real, derive-o de logs/FAQs/manuais reais.
+- Custo estimado é aproximação (≈4 caracteres/token); timeouts e abandonos podem ter gasto tokens no servidor sem
+  que o cliente veja — o relatório conta esses casos à parte.
 - CloudWatch básico tem granularidade de 5 min: degraus curtos recebem o ponto mais próximo, não um valor exato por degrau.
