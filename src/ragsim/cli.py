@@ -31,6 +31,8 @@ from ragsim.report import write_run
 K6_SCRIPT = Path(__file__).resolve().parent / "k6" / "ragsim.ts"  # empacotado junto (pip install)
 RECORDS_FILE = "k6-records.log"
 SUMMARY_FILE = "k6-summary.json"
+# Flags que o ragsim já passa ao k6 e das quais o analyze depende; sobrescrevê-las zera a coleta.
+K6_RESERVED_FLAGS = ("--console-output", "--log-format")
 
 
 def _err(msg: str) -> None:
@@ -257,12 +259,15 @@ def build_parser() -> argparse.ArgumentParser:
     _common(c)
     c.set_defaults(func=_cmd_compile)
 
-    r = sub.add_parser("run", help="compile + k6 run + analyze")
+    r = sub.add_parser(
+        "run",
+        help="compile + k6 run + analyze",
+        epilog="Argumentos após `--` vão para o k6. Ex.: ragsim run cenario.yaml --out runs -- --quiet",
+    )
     _common(r)
     r.add_argument("--k6", help="caminho do binário k6")
-    r.add_argument("--out")
-    r.add_argument("k6_args", nargs=argparse.REMAINDER, help="após --, argumentos extras do k6")
-    r.set_defaults(func=_cmd_run)
+    r.add_argument("--out", help="diretório dos relatórios (padrão: output_dir do cenário)")
+    r.set_defaults(func=_cmd_run, k6_args=[])
 
     a = sub.add_parser("analyze", help="aplica o oráculo aos registros do k6")
     a.add_argument("plan_dir")
@@ -304,10 +309,29 @@ def build_parser() -> argparse.ArgumentParser:
     return p
 
 
+def split_k6_args(argv: list[str]) -> tuple[list[str], list[str]]:
+    """Separa no primeiro `--`: antes é do ragsim, depois é repassado ao k6.
+
+    O corte é feito antes do argparse porque `nargs=REMAINDER` engole as opções do ragsim que
+    vêm depois do cenário (ex.: `run x.yaml --out runs` virava `k6 --out runs`).
+    """
+    if "--" not in argv:
+        return argv, []
+    i = argv.index("--")
+    return argv[:i], argv[i + 1 :]
+
+
 def main(argv: list[str] | None = None) -> int:
-    args = build_parser().parse_args(argv)
-    if getattr(args, "k6_args", None) and args.k6_args[:1] == ["--"]:
-        args.k6_args = args.k6_args[1:]
+    own, k6_extra = split_k6_args(list(sys.argv[1:] if argv is None else argv))
+    parser = build_parser()
+    args = parser.parse_args(own)
+    if k6_extra:
+        if args.cmd != "run":
+            parser.error("argumentos após `--` só valem para `ragsim run` (são repassados ao k6)")
+        clash = sorted({a.split("=", 1)[0] for a in k6_extra} & set(K6_RESERVED_FLAGS))
+        if clash:
+            parser.error(f"{', '.join(clash)} é controlado pelo ragsim (o analyze lê essa saída do k6)")
+        args.k6_args = k6_extra
     try:
         return args.func(args)
     except (ValidationError, ValueError, FileNotFoundError) as exc:

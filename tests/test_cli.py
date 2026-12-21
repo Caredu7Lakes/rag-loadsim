@@ -1,6 +1,7 @@
 import json
 from pathlib import Path
 
+import pytest
 import yaml
 
 from ragsim import cli
@@ -84,6 +85,63 @@ def test_analyze_exit_codes_for_slo_and_validity(tmp_path):
     assert main(["analyze", str(plan), "--out", str(tmp_path / "r1")]) == 1
     _fake_k6_outputs(plan, dropped=4)
     assert main(["analyze", str(plan), "--out", str(tmp_path / "r2")]) == 3
+
+
+def test_invalid_run_report_does_not_claim_slo_met(tmp_path):
+    plan = tmp_path / "plan"
+    main(["compile", str(_scenario_file(tmp_path, error_rate_max=0.01)), "--plan-dir", str(plan)])
+    _fake_k6_outputs(plan, dropped=4)
+    out = tmp_path / "r"
+    assert main(["analyze", str(plan), "--out", str(out)]) == 3
+    report = next(out.rglob("report.md")).read_text(encoding="utf-8")
+    assert "Rodada inválida" in report
+    assert "SLOs atendidos" not in report and "SLOs não avaliados" in report
+
+
+def test_split_k6_args():
+    assert cli.split_k6_args(["run", "x.yaml", "--out", "runs"]) == (["run", "x.yaml", "--out", "runs"], [])
+    assert cli.split_k6_args(["run", "x.yaml", "--", "--vus", "1", "--", "a"]) == (
+        ["run", "x.yaml"],
+        ["--vus", "1", "--", "a"],
+    )
+
+
+def _capture_run(monkeypatch) -> dict:
+    seen: dict = {}
+
+    def fake_run(args):
+        seen["out"], seen["k6_args"] = args.out, args.k6_args
+        return 0
+
+    monkeypatch.setattr(cli, "_cmd_run", fake_run)
+    return seen
+
+
+def test_run_out_after_scenario_is_ragsim_option(tmp_path, monkeypatch):
+    # regressão: nargs=REMAINDER mandava `--out runs` para o k6 (CI: "invalid output type 'runs'")
+    seen = _capture_run(monkeypatch)
+    assert main(["run", "x.yaml", "--out", str(tmp_path / "runs")]) == 0
+    assert seen == {"out": str(tmp_path / "runs"), "k6_args": []}
+
+
+def test_run_forwards_only_args_after_double_dash(tmp_path, monkeypatch):
+    seen = _capture_run(monkeypatch)
+    assert main(["run", "x.yaml", "--out", "runs", "--", "--quiet", "--out", "json=k6.json"]) == 0
+    assert seen == {"out": "runs", "k6_args": ["--quiet", "--out", "json=k6.json"]}
+
+
+@pytest.mark.parametrize("flag", ["--console-output", "--log-format=json"])
+def test_run_rejects_k6_flags_owned_by_ragsim(monkeypatch, flag):
+    _capture_run(monkeypatch)
+    with pytest.raises(SystemExit) as exc:
+        main(["run", "x.yaml", "--", flag, "x"])
+    assert exc.value.code == 2
+
+
+def test_double_dash_only_valid_for_run():
+    with pytest.raises(SystemExit) as exc:
+        main(["sample", "x.yaml", "--", "--quiet"])
+    assert exc.value.code == 2
 
 
 def test_run_without_k6_returns_2(tmp_path, monkeypatch):
