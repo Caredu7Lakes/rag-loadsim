@@ -43,7 +43,12 @@ def render_markdown(summary: dict[str, Any], violations: list[str], issues: list
     ]
     if issues:
         lines += ["**Rodada inválida para medir o alvo:**", *[f"- {i}" for i in issues], ""]
-    lines += ["**SLO violado:**", *[f"- {v}" for v in violations]] if violations else ["SLOs atendidos."]
+    if violations:
+        lines += ["**SLO violado:**", *[f"- {v}" for v in violations]]
+    elif issues:
+        lines += ["SLOs não avaliados: sem dados válidos da rodada."]
+    else:
+        lines += ["SLOs atendidos."]
     lines += [
         "",
         "## Latência (respostas OK)",
